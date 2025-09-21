@@ -590,6 +590,17 @@ export default {
       console.log('新区域已创建:', newId)
     }
 
+    // 最大化显示区域
+    const maximizeDisplayArea = (areaId) => {
+      const area = displayAreas.value.find(a => a.id === areaId)
+      if (area && displayAreas.value.length === 1) {
+        area.x = 0
+        area.y = 0
+        area.width = screenConfig.width
+        area.height = screenConfig.height
+      }
+    }
+    
     // 删除显示区域并重新计算ID
     const removeDisplayArea = (areaId) => {
       // 检查是否删除的是当前选中的区域
@@ -638,7 +649,8 @@ export default {
       updateGridSize,
       randomLightPixels,
       addDisplayArea,
-      removeDisplayArea
+      removeDisplayArea,
+      maximizeDisplayArea
     }
   }
 }
@@ -738,6 +750,17 @@ export default {
             <div class="display-area-content" :class="[area.style, area.textColor, area.fontSize, area.displayMode === 'single' ? 'single-line' : 'multi-line']">
               {{ getFormattedTime(area) }}
             </div>
+            <!-- 最大化按钮 - 只有一个显示区域时显示 -->
+            <ElButton 
+              v-if="displayAreas.length === 1"
+              type="text" 
+              size="small" 
+              class="maximize-button"
+              @click.stop="maximizeDisplayArea(area.id)"
+            >
+              最大化
+            </ElButton>
+            
             <ElButton 
               type="text" 
               size="small" 
@@ -1187,6 +1210,15 @@ export default {
   font-size: 12px;
   margin-left: 10px;
   opacity: 0.7;
+}
+
+.maximize-button {
+  position: absolute;
+  top: 5px;
+  right: 50px;
+  color: #67c23a !important;
+  z-index: 20;
+  min-width: auto;
 }
 
 .delete-button {
