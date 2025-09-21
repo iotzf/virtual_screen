@@ -846,6 +846,8 @@ export default {
           <div class="action-buttons">
             <ElButton type="success" @click="randomLightPixels">随机点亮像素</ElButton>
             <ElButton type="primary" @click="addDisplayArea">添加显示区域</ElButton>
+            <ElButton type="primary" @click="addDisplayArea">业务场景1显示模版</ElButton>
+            <ElButton type="primary" @click="addDisplayArea">业务场景2显示模版</ElButton>
           </div>
         </div>
         
