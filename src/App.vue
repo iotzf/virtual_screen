@@ -687,6 +687,13 @@ export default {
     <ElDivider />
     <div class="display-panel">
       <h2 class="app2-title">显示区域绘制， 区域数量: {{ displayAreas.length }}</h2>
+      <div class="action-buttons">
+            <ElButton type="success" @click="randomLightPixels">随机点亮像素</ElButton>
+            <ElButton type="primary" @click="addDisplayArea">添加显示区域</ElButton>
+            <ElButton type="primary" @click="addDisplayArea">业务场景1显示模版</ElButton>
+            <ElButton type="primary" @click="addDisplayArea">业务场景2显示模版</ElButton>
+            <ElButton type="primary">保存</ElButton>
+          </div>
       <div class="main-content">
         <div class="left-panel">
           <div class="screen-wrapper">
@@ -842,13 +849,6 @@ export default {
           </div>
         </div>
       </div>
-
-          <div class="action-buttons">
-            <ElButton type="success" @click="randomLightPixels">随机点亮像素</ElButton>
-            <ElButton type="primary" @click="addDisplayArea">添加显示区域</ElButton>
-            <ElButton type="primary" @click="addDisplayArea">业务场景1显示模版</ElButton>
-            <ElButton type="primary" @click="addDisplayArea">业务场景2显示模版</ElButton>
-          </div>
         </div>
         
         <!-- 右侧参数面板 -->
@@ -1258,6 +1258,7 @@ export default {
 .action-buttons {
   display: flex;
   gap: 10px;
+  margin-bottom: 10px;
 }
 
 /* 调整大小的手柄样式 */
