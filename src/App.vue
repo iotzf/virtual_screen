@@ -1,6 +1,6 @@
 <script>
-import { ref, onMounted, watch } from 'vue'
-import { ElButton, ElInputNumber, ElForm, ElFormItem, ElColorPicker, ElDivider, ElMessage } from 'element-plus'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ElButton, ElInputNumber, ElForm, ElFormItem, ElColorPicker, ElDivider, ElMessage, ElSelect, ElOption, ElInput, ElCheckboxGroup, ElCheckbox, ElRadioGroup, ElRadio } from 'element-plus'
 
 export default {
   name: 'App',
@@ -10,7 +10,14 @@ export default {
     ElForm,
     ElFormItem,
     ElColorPicker,
-    ElDivider
+    ElDivider,
+    ElSelect,
+    ElOption,
+    ElInput,
+    ElCheckboxGroup,
+    ElCheckbox,
+    ElRadioGroup,
+    ElRadio
   },
   setup() {
     // 屏幕配置
@@ -30,9 +37,158 @@ export default {
         y: ref(0),
         width: ref(400),
         height: ref(200),
-        zIndex: ref(100) // 添加zIndex确保显示在顶层
+        zIndex: ref(100), // 添加zIndex确保显示在顶层
+        type: 'dynamic', // 显示类型：dynamic(动态区域)、time(时间区域)
+        style: 'default', // 显示样式
+        text: '', // 显示文本，动态区域和时间区域都可以显示，动态区域显示文本，时间区域按照时间格式显示时间
+        textColor: 'red',
+        showDate: true, // 是否显示日期
+        showTime: true, // 是否显示时间
+        showWeek: true, // 是否显示星期
+        dateFormat: 'YYYY-MM-DD', // 日期格式
+        timeFormat: 'HH:mm:ss', // 时间格式
+        weekFormat: '星期几' // 星期格式
       }
     ])
+
+    // 当前选中的显示区域
+    const selectedAreaId = ref(null)
+
+    // 获取当前选中的显示区域，确保始终返回一个有默认值的对象
+    const getSelectedArea = () => {
+      const selectedArea = displayAreas.value.find(area => area.id === selectedAreaId.value)
+      if (!selectedArea) {
+        // 返回一个默认的空对象，避免访问undefined的属性
+        return {
+          id: '',
+          type: 'dynamic',
+          style: 'default',
+          text: '',
+          textColor: 'red',
+          fontSize: 'medium',
+          showDate: false,
+          showTime: false,
+          showWeek: false,
+          dateFormat: 'YYYY-MM-DD',
+          timeFormat: 'HH:mm:ss',
+          weekFormat: '星期X'
+        }
+      }
+      return selectedArea
+    }
+
+    // 根据日期格式格式化日期
+    const formatDate = (date, format) => {
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      
+      switch (format) {
+        case 'YYYY-MM-DD':
+          return `${year}-${month}-${day}`
+        case 'DD/MM/YYYY':
+          return `${day}/${month}/${year}`
+        case 'MM/DD/YYYY':
+          return `${month}/${day}/${year}`
+        case 'YYYY年MM月DD日':
+          return `${year}年${month}月${day}日`
+        default:
+          return `${year}-${month}-${day}`
+      }
+    }
+
+    // 根据时间格式格式化时间
+    const formatTime = (date, format) => {
+      let hours = date.getHours()
+      const minutes = String(date.getMinutes()).padStart(2, '0')
+      const seconds = String(date.getSeconds()).padStart(2, '0')
+      
+      switch (format) {
+        case 'HH:mm:ss':
+          return `${String(hours).padStart(2, '0')}:${minutes}:${seconds}`
+        case 'HH:mm':
+          return `${String(hours).padStart(2, '0')}:${minutes}`
+        case 'hh:mm:ss a':
+          const period = hours >= 12 ? 'PM' : 'AM'
+          hours = hours % 12
+          if (hours === 0) hours = 12
+          return `${String(hours).padStart(2, '0')}:${minutes}:${seconds} ${period}`
+        default:
+          return `${String(hours).padStart(2, '0')}:${minutes}:${seconds}`
+      }
+    }
+
+    // 根据星期格式格式化星期
+    const formatWeek = (date, format) => {
+      const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+      const weekdaysShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      const weekdaysCN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
+      const dayIndex = date.getDay()
+      
+      switch (format) {
+        case 'dddd':
+          return weekdays[dayIndex]
+        case 'ddd':
+          return weekdaysShort[dayIndex]
+        case '星期几':
+          return weekdaysCN[dayIndex]
+        default:
+          return weekdays[dayIndex]
+      }
+    }
+
+    // 获取当前格式化的时间文本
+    const getFormattedTime = (area) => {
+      if (area.type === 'dynamic') {
+        return area.text || ''
+      } else if (area.type === 'time') {
+        const now = new Date()
+        let timeParts = []
+        
+        if (area.showDate) {
+          timeParts.push(formatDate(now, area.dateFormat))
+        }
+        if (area.showTime) {
+          timeParts.push(formatTime(now, area.timeFormat))
+        }
+        if (area.showWeek) {
+          timeParts.push(formatWeek(now, area.weekFormat))
+        }
+        
+        return timeParts.join(' ') || '请选择显示内容'
+      }
+      return ''
+    }
+
+    // 当前预览时间
+    const currentPreviewTime = ref('')
+    
+    // 更新预览时间
+    const updatePreviewTime = () => {
+      const selectedArea = getSelectedArea()
+      currentPreviewTime.value = getFormattedTime(selectedArea)
+    }
+
+    let timeUpdateInterval = null
+
+    // 启动时间更新定时器
+    const startUpdateInterval = () => {
+      if (timeUpdateInterval) {
+        clearInterval(timeUpdateInterval)
+      }
+      // 立即更新一次
+      updatePreviewTime()
+      // 每秒更新一次
+      timeUpdateInterval = setInterval(updatePreviewTime, 1000)
+    }
+
+    // 清除时间更新定时器
+    const clearUpdateInterval = () => {
+      if (timeUpdateInterval) {
+        clearInterval(timeUpdateInterval)
+        timeUpdateInterval = null
+      }
+    }
 
     // 拖拽状态
     const isDragging = ref(false)
@@ -91,6 +247,12 @@ export default {
       }
       
       // 阻止事件冒泡，避免触发其他元素的事件
+      event.stopPropagation()
+    }
+
+    // 选择显示区域
+    const selectDisplayArea = (event, areaId) => {
+      selectedAreaId.value = areaId
       event.stopPropagation()
     }
 
@@ -334,7 +496,19 @@ export default {
               y: ref(finalY),
               width: ref(finalWidth),
               height: ref(finalHeight),
-              zIndex: ref(100) // 确保新创建的区域显示在顶层
+              zIndex: ref(100), // 确保新创建的区域显示在顶层
+              type: 'dynamic', // 默认显示类型为动态区域
+          style: 'default', // 默认显示样式
+          text: 'Hello LED', // 默认显示文本
+          textColor: 'red', // 默认文本颜色
+          fontSize: 'medium', // 默认字体大小
+          displayMode: 'multi', // 默认显示模式：多行
+          showDate: true, // 默认显示日期
+          showTime: true, // 默认显示时间
+          showWeek: true, // 默认显示星期
+          dateFormat: 'YYYY-MM-DD', // 默认日期格式
+          timeFormat: 'HH:mm:ss', // 默认时间格式
+          weekFormat: '星期几' // 默认星期格式
             };
             
             // 使用展开运算符添加到显示区域列表，确保Vue能正确响应式更新
@@ -363,6 +537,19 @@ export default {
       // 添加全局鼠标移动和释放事件监听
       document.addEventListener('mousemove', handleDragMove)
       document.addEventListener('mouseup', handleDragEnd)
+      
+      // 启动时间更新定时器
+      startUpdateInterval()
+    })
+    
+    // 组件卸载时清理
+    onUnmounted(() => {
+      clearUpdateInterval()
+    })
+    
+    // 监听选中区域变化
+    watch(selectedAreaId, () => {
+      updatePreviewTime()
     })
 
     // 随机点亮像素点
@@ -384,7 +571,20 @@ export default {
         x: ref(50 * newId), // 偏移以避免重叠
         y: ref(50 * newId),
         width: ref(400),
-        height: ref(200)
+        height: ref(200),
+        zIndex: ref(100),
+        type: 'dynamic',
+    style: 'default',
+    text: 'Hello LED',
+              textColor: 'red',
+              fontSize: 'medium',
+              displayMode: 'multi', // 默认显示模式：多行
+              showDate: true,
+              showTime: true,
+              showWeek: true,
+              dateFormat: 'YYYY-MM-DD',
+              timeFormat: 'HH:mm:ss',
+              weekFormat: '星期几'
       })
 
       console.log('新区域已创建:', newId)
@@ -392,8 +592,16 @@ export default {
 
     // 删除显示区域并重新计算ID
     const removeDisplayArea = (areaId) => {
+      // 检查是否删除的是当前选中的区域
+      const isSelectedArea = selectedAreaId.value === areaId
+      
       // 过滤掉要删除的区域
       displayAreas.value = displayAreas.value.filter(a => a.id !== areaId)
+      
+      // 如果删除的是当前选中的区域，重置选中状态
+      if (isSelectedArea) {
+        selectedAreaId.value = null
+      }
       
       // 重新计算和分配ID，确保ID连续且有序
       displayAreas.value = displayAreas.value
@@ -402,6 +610,11 @@ export default {
           ...area,
           id: index + 1
         }))
+      
+      // 如果有选中的区域，但该区域已不存在（由于ID重新分配），则重置选中状态
+      if (selectedAreaId.value !== null && !displayAreas.value.find(a => a.id === selectedAreaId.value)) {
+        selectedAreaId.value = null
+      }
     }
 
     return {
@@ -414,9 +627,14 @@ export default {
       resizedAreaId,
       isDrawing,
       tempDrawingArea,
+      selectedAreaId,
+      currentPreviewTime,
+      getSelectedArea,
+      getFormattedTime,
       handleDragStart,
       handleResizeStart,
       handleScreenMouseDown,
+      selectDisplayArea,
       updateGridSize,
       randomLightPixels,
       addDisplayArea,
@@ -457,16 +675,18 @@ export default {
     <ElDivider />
     <div class="display-panel">
       <h2 class="app2-title">显示区域绘制， 区域数量: {{ displayAreas.length }}</h2>
-      <div class="screen-wrapper">
-        <div 
-          class="led-screen" 
-          :style="{
-            width: screenConfig.width.value + 'px',
-            height: screenConfig.height.value + 'px',
-            backgroundColor: screenConfig.bgColor.value
-          }"
-          @mousedown="handleScreenMouseDown"
-        >
+      <div class="main-content">
+        <div class="left-panel">
+          <div class="screen-wrapper">
+            <div 
+              class="led-screen" 
+              :style="{
+                width: screenConfig.width.value + 'px',
+                height: screenConfig.height.value + 'px',
+                backgroundColor: screenConfig.bgColor.value
+              }"
+              @mousedown="handleScreenMouseDown"
+            >
           <!-- LED像素网格 -->
           <div class="pixel-grid">
             <div 
@@ -499,9 +719,10 @@ export default {
               height: area.height + 'px',
               left: area.x + 'px',
               top: area.y + 'px',
-              border: '2px dashed #409EFF',
-              backgroundColor: 'rgba(64, 158, 255, 0.1)'
+              border: selectedAreaId === area.id ? '2px solid #67C23A' : '2px dashed #409EFF',
+              backgroundColor: selectedAreaId === area.id ? 'rgba(103, 194, 58, 0.2)' : 'rgba(64, 158, 255, 0.1)'
             }"
+            @click="(event) => selectDisplayArea(event, area.id)"
             @mousedown="(event) => handleDragStart(event, area.id)"
             :class="{ 'dragging': isDragging && draggedAreaId === area.id }"
           >
@@ -511,6 +732,11 @@ export default {
                 ({{ Math.round(area.x) }}, {{ Math.round(area.y) }}) - 
                 {{ Math.round(area.width) }}x{{ Math.round(area.height) }}
               </span>
+            </div>
+            
+            <!-- 显示区域内容 -->
+            <div class="display-area-content" :class="[area.style, area.textColor, area.fontSize, area.displayMode === 'single' ? 'single-line' : 'multi-line']">
+              {{ getFormattedTime(area) }}
             </div>
             <ElButton 
               type="text" 
@@ -594,9 +820,108 @@ export default {
         </div>
       </div>
 
-      <div class="action-buttons">
-        <ElButton type="success" @click="randomLightPixels">随机点亮像素</ElButton>
-        <ElButton type="primary" @click="addDisplayArea">添加显示区域</ElButton>
+          <div class="action-buttons">
+            <ElButton type="success" @click="randomLightPixels">随机点亮像素</ElButton>
+            <ElButton type="primary" @click="addDisplayArea">添加显示区域</ElButton>
+          </div>
+        </div>
+        
+        <!-- 右侧参数面板 -->
+        <div class="right-panel">
+          <h3>显示区域参数</h3>
+          <div v-if="selectedAreaId" class="area-params">
+            <ElForm label-width="120px">
+              <ElFormItem label="区域ID:">
+                <ElInput v-model="getSelectedArea().id" disabled />
+              </ElFormItem>
+              <ElFormItem label="显示类型:">
+                <ElRadioGroup v-model="getSelectedArea().type">
+                  <ElRadio label="dynamic">动态区域</ElRadio>
+                  <ElRadio label="time">时间区域</ElRadio>
+                </ElRadioGroup>
+              </ElFormItem>
+
+              <ElFormItem label="文本颜色:">
+                <ElRadioGroup v-model="getSelectedArea().textColor">
+                  <ElRadio label="红色" value="red" />
+                  <ElRadio label="绿色" value="green" />
+                  <ElRadio label="黄色" value="yellow" />
+                </ElRadioGroup>
+              </ElFormItem>
+              
+              <ElFormItem label="字体大小:">
+                <ElSelect v-model="getSelectedArea().fontSize">
+                  <ElOption label="小" value="small" />
+                  <ElOption label="中" value="medium" />
+                  <ElOption label="大" value="large" />
+                  <ElOption label="特大" value="x-large" />
+                </ElSelect>
+              </ElFormItem>
+              
+              <ElFormItem label="显示模式:">
+                <ElRadioGroup v-model="getSelectedArea().displayMode">
+                  <ElRadio label="单行显示" value="single" />
+                  <ElRadio label="多行显示" value="multi" />
+                </ElRadioGroup>
+              </ElFormItem>
+              
+              <!-- 动态区域参数 -->
+              <div v-if="getSelectedArea().type === 'dynamic'">
+                <ElFormItem label="显示样式:">
+                  <ElSelect v-model="getSelectedArea().style">
+                    <ElOption label="默认" value="default" />
+                    <ElOption label="加粗" value="bold" />
+                    <ElOption label="斜体" value="italic" />
+                    <ElOption label="下划线" value="underline" />
+                  </ElSelect>
+                </ElFormItem>
+
+               <ElFormItem label="显示内容:">
+                <ElInput v-model="getSelectedArea().text" placeholder="请输入显示文本" />
+               </ElFormItem>
+              </div>
+              
+              <!-- 时间区域参数 -->
+              <div v-if="getSelectedArea().type === 'time'">
+                <ElFormItem label="时间显示内容:">
+                  <div class="checkbox-group">
+                    <ElCheckbox @change="val => getSelectedArea().showDate = val" :checked="getSelectedArea().showDate">日期</ElCheckbox>
+                    <ElCheckbox @change="val => getSelectedArea().showTime = val" :checked="getSelectedArea().showTime">时间</ElCheckbox>
+                    <ElCheckbox @change="val => getSelectedArea().showWeek = val" :checked="getSelectedArea().showWeek">星期</ElCheckbox>
+                  </div>
+                </ElFormItem>
+                <ElFormItem label="日期格式:">
+                  <ElSelect v-model="getSelectedArea().dateFormat" :disabled="!getSelectedArea().showDate">
+                    <ElOption label="YYYY-MM-DD" value="YYYY-MM-DD" />
+                    <ElOption label="DD/MM/YYYY" value="DD/MM/YYYY" />
+                    <ElOption label="MM/DD/YYYY" value="MM/DD/YYYY" />
+                    <ElOption label="YYYY年MM月DD日" value="YYYY年MM月DD日" />
+                  </ElSelect>
+                </ElFormItem>
+                <ElFormItem label="时间格式:">
+                  <ElSelect v-model="getSelectedArea().timeFormat" :disabled="!getSelectedArea().showTime">
+                    <ElOption label="HH:mm:ss" value="HH:mm:ss" />
+                    <ElOption label="HH:mm" value="HH:mm" />
+                    <ElOption label="hh:mm:ss a" value="hh:mm:ss a" />
+                  </ElSelect>
+                </ElFormItem>
+                <ElFormItem label="星期格式:">
+                  <ElSelect v-model="getSelectedArea().weekFormat" :disabled="!getSelectedArea().showWeek">
+                    <ElOption label="星期几" value="星期几" />
+                    <ElOption label="dddd" value="dddd" />
+                    <ElOption label="ddd" value="ddd" />
+                  </ElSelect>
+                </ElFormItem>
+                <ElFormItem label="当前显示预览:">
+                  <ElInput v-model="currentPreviewTime" disabled placeholder="预览当前显示效果" />
+                </ElFormItem>
+              </div>
+            </ElForm>
+          </div>
+          <div v-else class="no-selection">
+            <p>请点击选择一个显示区域</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -604,10 +929,79 @@ export default {
 
 <style scoped>
 .app-container {
-  max-width: 1200px;
+  /* max-width: 1800px; */
   margin: 0 auto;
   padding: 20px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+/* 主内容区域左右分栏布局 */
+.main-content {
+  display: flex;
+  gap: 20px;
+  width: 100%;
+}
+
+/* 左侧面板（虚拟屏幕） */
+.left-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 右侧面板（参数设置） */
+.right-panel {
+  width: 400px;
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  height: fit-content;
+}
+
+.right-panel h3 {
+  margin-top: 0;
+  color: #333;
+  margin-bottom: 20px;
+}
+
+/* 区域参数表单样式 */
+.area-params {
+  width: 100%;
+}
+
+.area-params .el-form-item {
+    margin-bottom: 15px;
+  }
+
+  /* 复选框组样式 */
+  .checkbox-group {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+  }
+
+  .checkbox-group .el-checkbox {
+    margin-bottom: 0;
+  }
+
+/* 未选择区域时的提示样式 */
+.no-selection {
+  text-align: center;
+  padding: 40px 20px;
+  color: #999;
+}
+
+/* 响应式布局适配 */
+@media screen and (max-width: 1200px) {
+  .main-content {
+    flex-direction: column;
+  }
+  
+  .right-panel {
+    width: 100%;
+    margin-top: 20px;
+  }
 }
 
 .app-title {
@@ -679,26 +1073,120 @@ export default {
 .display-area {
   position: absolute;
   cursor: move;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   z-index: v-bind('zIndex || 5'); /* 使用区域自身的zIndex属性，默认为5 */
 }
 
-.display-area-handle {
-  background: rgba(64, 158, 255, 0.8);
+/* 显示区域内容 */
+.display-area-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  box-sizing: border-box;
   color: white;
+  font-size: 16px;
+  text-align: center;
+  overflow: hidden;
+}
+
+/* 单行显示模式 */
+.display-area-content.single-line {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 多行显示模式 */
+.display-area-content.multi-line {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+
+/* 确保多行模式下文本不溢出 */
+.display-area-content.multi-line {
+  word-break: break-word;
+  overflow-y: auto;
+}
+
+/* 文本颜色 - 红色 */
+.display-area-content.red {
+  color: red;
+}
+
+/* 文本颜色 - 绿色 */
+.display-area-content.green {
+  color: green;
+}
+
+/* 文本颜色 - 黄色 */
+.display-area-content.yellow {
+  color: yellow;
+}
+
+/* 文本样式 - 默认 */
+.display-area-content.default {
+  font-weight: normal;
+  font-style: normal;
+  text-decoration: none;
+}
+
+/* 文本样式 - 加粗 */
+.display-area-content.bold {
+  font-weight: bold;
+}
+
+/* 文本样式 - 斜体 */
+.display-area-content.italic {
+  font-style: italic;
+}
+
+/* 文本样式 - 下划线 */
+.display-area-content.underline {
+  text-decoration: underline;
+}
+
+/* 字体大小 - 小 */
+.display-area-content.small {
+  font-size: 12px;
+}
+
+/* 字体大小 - 中 */
+.display-area-content.medium {
+  font-size: 16px;
+}
+
+/* 字体大小 - 大 */
+.display-area-content.large {
+  font-size: 24px;
+}
+
+/* 字体大小 - 特大 */
+.display-area-content.x-large {
+  font-size: 32px;
+}
+
+.display-area-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: rgba(64, 158, 255, 0.4);
+  color: rgba(255, 255, 255, 0.8);
   padding: 5px 10px;
   border-radius: 4px;
   font-size: 14px;
-  width: 100%;
   box-sizing: border-box;
+  z-index: 10;
 }
 
 .area-coordinates {
   font-size: 12px;
   margin-left: 10px;
-  opacity: 0.9;
+  opacity: 0.7;
 }
 
 .delete-button {
